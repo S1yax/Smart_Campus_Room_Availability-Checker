@@ -76,7 +76,7 @@ export default function BookingForm({
         </span>
         {exceedsMax && (
           <span className="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-semibold">
-            Exceeds {MAX_BOOKING_MIN} min
+            Over {MAX_BOOKING_MIN}-min limit by {duration - MAX_BOOKING_MIN} min
           </span>
         )}
       </div>
