@@ -81,7 +81,7 @@ describe('REG AC2: duration limit', () => {
     const res = check(720, 841);
     expect(res.status).toBe('unavailable');
     expect(res.reasons).toContain(
-      'Booking duration is 121 min — the maximum allowed is 120 min.'
+      'Booking duration is 121 min (1 min over the 120-min limit). Please shorten your request to 120 min or less.'
     );
   });
 
@@ -138,5 +138,69 @@ describe('REG AC5: fixtures unchanged', () => {
       checkAvailability(room, 540, 720, NOW);
     }
     expect(ROOMS).toEqual(before);
+  });
+});
+
+describe('Issue #2 / Practice #13: 121-min validation feedback & regression suite', () => {
+  const studyRoomA = ROOMS[0]; // lib-101: Study Room A (Group Study 600–660, Seminar 840–930)
+  const blockedEngLab = ROOMS[2]; // eng-205: Engineering Lab (blocked: true)
+
+  test('duration = 0 (720-720) is unavailable with end-after-start validation message', () => {
+    const res = checkAvailability(studyRoomA, 720, 720, NOW);
+    expect(res.status).toBe('unavailable');
+    expect(res.reasons).toContain('End time must be after start time.');
+  });
+
+  test('duration = 120 (720-840) is available with maximum-duration warning', () => {
+    const res = checkAvailability(studyRoomA, 720, 840, NOW);
+    expect(res.status).toBe('available');
+    expect(res.reasons).toEqual([]);
+    expect(res.warnings).toContain('This is exactly the maximum allowed duration.');
+  });
+
+  test('duration = 121 (660-781) on Study Room A reports 1 min over the 120-min limit', () => {
+    const res = checkAvailability(studyRoomA, 660, 781, NOW);
+    expect(res.status).toBe('unavailable');
+    expect(res.reasons).toContain(
+      'Booking duration is 121 min (1 min over the 120-min limit). Please shorten your request to 120 min or less.'
+    );
+  });
+
+  test('duration = 150 (660-810) on Study Room A computes dynamic 30-min excess', () => {
+    const res = checkAvailability(studyRoomA, 660, 810, NOW);
+    expect(res.status).toBe('unavailable');
+    expect(res.reasons).toContain(
+      'Booking duration is 150 min (30 min over the 120-min limit). Please shorten your request to 120 min or less.'
+    );
+  });
+
+  test('retest overlap: 630-690 on Study Room A conflicts with Group Study (600–660)', () => {
+    const res = checkAvailability(studyRoomA, 630, 690, NOW);
+    expect(res.status).toBe('unavailable');
+    expect(res.reasons).toContain('Overlaps an existing booking (Group Study, 600–660).');
+  });
+
+  test('retest blocked room: 660-720 on Engineering Lab is unavailable', () => {
+    const res = checkAvailability(blockedEngLab, 660, 720, NOW);
+    expect(res.status).toBe('unavailable');
+    expect(res.reasons).toEqual(['This room is currently blocked and cannot be booked.']);
+  });
+
+  test('retest adjacent intervals: 570-600 and 660-720 touching Group Study (600–660) are available', () => {
+    expect(checkAvailability(studyRoomA, 570, 600, NOW).status).toBe('available');
+    expect(checkAvailability(studyRoomA, 660, 720, NOW).status).toBe('available');
+  });
+
+  test('existing ROOMS fixtures remain strictly unchanged after all regression checks (AC5)', () => {
+    const snapshot = structuredClone(ROOMS);
+    checkAvailability(studyRoomA, 720, 720, NOW);
+    checkAvailability(studyRoomA, 720, 840, NOW);
+    checkAvailability(studyRoomA, 660, 781, NOW);
+    checkAvailability(studyRoomA, 660, 810, NOW);
+    checkAvailability(studyRoomA, 630, 690, NOW);
+    checkAvailability(blockedEngLab, 660, 720, NOW);
+    checkAvailability(studyRoomA, 570, 600, NOW);
+    checkAvailability(studyRoomA, 660, 720, NOW);
+    expect(ROOMS).toEqual(snapshot);
   });
 });

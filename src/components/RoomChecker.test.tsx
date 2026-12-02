@@ -58,4 +58,28 @@ describe('RoomChecker UI Integration & Behavior Tests', () => {
     expect(screen.getByTestId('availability-result')).toHaveTextContent('Available');
     expect(screen.getByTestId('availability-result')).toHaveTextContent('This time slot is open');
   });
+
+  it('Issue #1 & #2: displays improved 121-minute validation feedback without mutating bookings', () => {
+    render(<RoomChecker />);
+
+    const startInput = screen.getByLabelText('Start time');
+    const endInput = screen.getByLabelText('End time');
+
+    fireEvent.change(startInput, { target: { value: '660' } });
+    fireEvent.change(endInput, { target: { value: '781' } });
+
+    expect(screen.getByText('Over 120-min limit by 1 min')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('check-availability-button'));
+
+    const resultCard = screen.getByTestId('availability-result');
+    expect(resultCard).toHaveTextContent('Unavailable');
+    expect(resultCard).toHaveTextContent(
+      'Booking duration is 121 min (1 min over the 120-min limit). Please shorten your request to 120 min or less.'
+    );
+
+    // Existing bookings for Study Room A remain displayed and unchanged (AC5)
+    expect(screen.getAllByText('Group Study').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Seminar').length).toBeGreaterThanOrEqual(1);
+  });
 });
